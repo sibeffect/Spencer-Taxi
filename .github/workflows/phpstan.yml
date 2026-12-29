@@ -21,6 +21,11 @@ jobs:
           php-version: '8.5'
           coverage: none
 
+      - name: Clone Spencer packages
+        run: |
+          git clone --depth 1 https://github.com/sibeffect/Spencer-Core.git ../Spencer-Core
+          git clone --depth 1 https://github.com/sibeffect/Spencer-Admin.git ../Spencer-Admin
+
       - name: Install composer dependencies
         uses: ramsey/composer-install@v4
 

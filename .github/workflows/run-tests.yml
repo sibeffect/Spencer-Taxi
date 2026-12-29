@@ -28,14 +28,12 @@ jobs:
       fail-fast: true
       matrix:
         os: [ubuntu-latest, windows-latest]
-        php: [8.5, 8.4, 8.3]
-        laravel: [13.*, 12.*]
-        stability: [prefer-lowest, prefer-stable]
+        php: [8.5]
+        laravel: [13.*]
+        stability: [prefer-stable]
         include:
           - laravel: 13.*
             testbench: 11.*
-          - laravel: 12.*
-            testbench: 10.*
 
     name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
 
@@ -54,6 +52,11 @@ jobs:
         run: |
           echo "::add-matcher::${{ runner.tool_cache }}/php.json"
           echo "::add-matcher::${{ runner.tool_cache }}/phpunit.json"
+
+      - name: Clone Spencer packages
+        run: |
+          git clone --depth 1 https://github.com/sibeffect/Spencer-Core.git ../Spencer-Core
+          git clone --depth 1 https://github.com/sibeffect/Spencer-Admin.git ../Spencer-Admin
 
       - name: Install dependencies
         run: |
