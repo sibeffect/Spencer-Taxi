@@ -15,12 +15,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $night_price_per_km
  * @property string $night_starts_at
  * @property string $night_ends_at
+ * @property bool $online_payment
  */
 class TaxiFare extends Model
 {
     protected $fillable = [
         'pickup_fee', 'minimum_fare', 'day_price_per_km',
         'night_pickup_fee', 'night_minimum_fare', 'night_price_per_km', 'night_starts_at', 'night_ends_at',
+        'online_payment',
     ];
 
     /**
@@ -36,6 +38,7 @@ class TaxiFare extends Model
         'night_price_per_km' => '3.36',
         'night_starts_at' => '19:00',
         'night_ends_at' => '07:00',
+        'online_payment' => false,
     ];
 
     protected $casts = [
@@ -45,7 +48,27 @@ class TaxiFare extends Model
         'night_pickup_fee' => 'decimal:2',
         'night_minimum_fare' => 'decimal:2',
         'night_price_per_km' => 'decimal:2',
+        'online_payment' => 'boolean',
     ];
+
+    /**
+     * The variables of the .env file that online payment still needs. The
+     * route is always checked with Google before asking for money.
+     *
+     * @return list<string>
+     */
+    public static function missingPaymentKeys(): array
+    {
+        return array_keys(array_filter([
+            'STRIPE_SECRET' => blank(config('spencer-taxi.stripe.secret')),
+            'GOOGLE_MAPS_SERVER_KEY' => blank(config('spencer-taxi.google.server_key')),
+        ]));
+    }
+
+    public function acceptsOnlinePayment(): bool
+    {
+        return $this->online_payment && self::missingPaymentKeys() === [];
+    }
 
     public static function current(): self
     {

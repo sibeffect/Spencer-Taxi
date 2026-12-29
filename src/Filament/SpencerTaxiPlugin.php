@@ -4,6 +4,7 @@ namespace Sibeffect\SpencerTaxi\Filament;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Sibeffect\SpencerTaxi\Filament\Bookings\BookingResource;
 
 class SpencerTaxiPlugin implements Plugin
 {
@@ -14,7 +15,9 @@ class SpencerTaxiPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
-        $panel->pages([ManageTaxiFares::class]);
+        $panel
+            ->pages([ManageTaxiFares::class])
+            ->resources([BookingResource::class]);
     }
 
     public function boot(Panel $panel): void {}

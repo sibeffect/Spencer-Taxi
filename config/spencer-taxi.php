@@ -10,8 +10,19 @@ return [
          */
         'key' => env('GOOGLE_MAPS_API_KEY'),
 
+        /*
+         * Private, never sent to the browser. Checks the routes that are booked:
+         * restrict it to the IP address of the server, Routes API and Places API (New).
+         */
+        'server_key' => env('GOOGLE_MAPS_SERVER_KEY'),
+
         // Identifies the style of the map. DEMO_MAP_ID is for development.
         'map_id' => env('GOOGLE_MAPS_MAP_ID', 'DEMO_MAP_ID'),
+    ],
+
+    'stripe' => [
+        // Private. Starts with sk_test_ for tests and sk_live_ for real payments.
+        'secret' => env('STRIPE_SECRET'),
     ],
 
     // Of the departure times, wherever the visitor is.

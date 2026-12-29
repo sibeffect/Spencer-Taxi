@@ -3,8 +3,10 @@
 namespace Sibeffect\SpencerTaxi\Filament;
 
 use BackedEnum;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -66,6 +68,20 @@ class ManageTaxiFares extends Page
                         $this->time('night_starts_at', 'Début de la nuit')->rule('after:data.night_ends_at')
                             ->validationMessages(['after' => 'La nuit doit commencer le soir, après l’heure de fin du matin.']),
                         $this->time('night_ends_at', 'Fin de la nuit'),
+                    ]),
+
+                Section::make('Paiement')
+                    ->schema([
+                        Toggle::make('online_payment')
+                            ->label('Paiement en ligne')
+                            ->helperText('Activé : le client paie par carte avant la confirmation. Désactivé : il paie sur place, et reçoit la confirmation tout de suite.')
+                            ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                $missing = TaxiFare::missingPaymentKeys();
+
+                                if ($value && $missing !== []) {
+                                    $fail('Ajoutez d’abord dans le fichier .env : '.implode(', ', $missing).'.');
+                                }
+                            }),
                     ]),
             ]);
     }

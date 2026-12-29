@@ -11,10 +11,13 @@
     }
 
     async function start(root) {
-        const { key, mapId, bounds, timeZone, estimateUrl } = JSON.parse(root.dataset.spencerTaxi);
+        const { key, mapId, bounds, timeZone, estimateUrl, bookingUrl } = JSON.parse(root.dataset.spencerTaxi);
         const message = root.querySelector('[data-message]');
         const summary = root.querySelector('[data-summary]');
         const price = root.querySelector('[data-price]');
+        const form = root.querySelector('[data-booking]');
+        const formMessage = form.querySelector('[data-booking-message]');
+        const button = form.querySelector('button');
         const mapElement = root.querySelector('[data-map]');
         const day = root.querySelector('input[type=date]');
         const time = root.querySelector('input[type=time]');
@@ -69,6 +72,8 @@
         const pins = {};
         let lines = [];
         let lastRequest = 0;
+        // What is booked: set with the price, null when anything changes.
+        let ride = null;
 
         // Null when the date or the time is missing.
         function departure() {
@@ -95,6 +100,9 @@
             show(summary, '');
             show(message, '');
             price.hidden = true;
+            form.hidden = true;
+            show(formMessage, '');
+            ride = null;
 
             if (! chosen.start || ! chosen.end) return;
 
@@ -145,12 +153,13 @@
         }
 
         async function updatePrice(request, route, departure) {
-            const url = new URL(estimateUrl);
-            url.search = new URLSearchParams({
+            const trip = {
                 distance: Math.max(1, route.distanceMeters),
                 duration: Math.max(1, Math.round(route.durationMillis / 1000)),
                 departure,
-            });
+            };
+            const url = new URL(estimateUrl);
+            url.search = new URLSearchParams(trip);
 
             try {
                 const response = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -158,20 +167,91 @@
                 const estimate = await response.json();
                 if (request !== lastRequest) return;
 
-                price.querySelector('[data-total]').textContent = estimate.total;
-                price.querySelector('[data-lines]').replaceChildren(...estimate.lines.map((line) => {
-                    const item = document.createElement('li');
-                    item.className = 'flex justify-between gap-4 py-1';
-                    item.append(...[line.label, line.amount].map((text) => Object.assign(document.createElement('span'), { textContent: text })));
-
-                    return item;
-                }));
-                price.hidden = false;
+                ride = {
+                    ...trip,
+                    submission: uuid(),
+                    start_place_id: chosen.start.id,
+                    start_label: root.querySelector('#taxi-start').value,
+                    end_place_id: chosen.end.id,
+                    end_label: root.querySelector('#taxi-end').value,
+                };
+                showPrice(estimate);
+                form.hidden = false;
             } catch (error) {
                 console.error(error);
                 if (request === lastRequest) show(message, 'Le prix n’a pas pu être calculé. Réessayez.');
             }
         }
+
+        function showPrice(estimate) {
+            ride.expected_price = estimate.price;
+            price.querySelector('[data-total]').textContent = estimate.total;
+            price.querySelector('[data-lines]').replaceChildren(...estimate.lines.map((line) => {
+                const item = document.createElement('li');
+                item.className = 'taxi-line';
+                item.append(...[line.label, line.amount].map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+
+                return item;
+            }));
+            price.hidden = false;
+        }
+
+        // crypto.randomUUID() only exists on secure pages.
+        const uuid = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (digit) =>
+            (digit ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> digit / 4).toString(16));
+
+        function showErrors(errors) {
+            form.querySelectorAll('[data-error]').forEach((element) => {
+                const text = errors[element.dataset.error]?.[0] ?? '';
+                show(element, text);
+                form.elements[element.dataset.error].setAttribute('aria-invalid', String(text !== ''));
+            });
+            form.querySelector('[aria-invalid=true]')?.focus();
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (! ride || button.disabled) return;
+
+            const booked = ride;
+            button.disabled = true;
+            showErrors({});
+            show(formMessage, '');
+
+            try {
+                const response = await fetch(bookingUrl, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), ...booked }),
+                });
+                const result = await response.json();
+
+                // The button stays disabled until the next page is displayed.
+                if (response.ok) return window.location.assign(result.url);
+
+                if (response.status === 422) {
+                    showErrors(result.errors);
+                    const other = Object.entries(result.errors).find(([name]) => ! form.elements[name]);
+                    if (other) show(formMessage, other[1][0]);
+                } else if (response.status === 409 && booked === ride) {
+                    showPrice(result.estimate);
+                    show(formMessage, result.message);
+                } else {
+                    show(formMessage, {
+                        429: 'Trop de demandes. Réessayez dans une minute.',
+                        503: result.message,
+                    }[response.status] ?? 'La course n’a pas pu être enregistrée. Réessayez.');
+                }
+            } catch (error) {
+                console.error(error);
+                show(formMessage, 'La connexion a échoué. Réessayez.');
+            }
+
+            button.disabled = false;
+        });
+
+        // The browser can display this page again, as it was, with "Back".
+        window.addEventListener('pageshow', () => button.disabled = false);
 
         function choose(name, place) {
             chosen[name] = place;
